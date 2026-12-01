@@ -1,0 +1,6 @@
+{
+  "balls": [
+    { "id": 1, "slug": "classic", "name": "Classic", "price": 0, "currency": "coins", "rarity": "common", "model": "classic/ball.obj", "icon": "classic/icon.png" },
+    { "id": 2, "slug": "golden", "name": "Golden", "price": 1200, "currency": "coins", "rarity": "legendary", "model": "golden/ball.obj", "icon": "golden/icon.png" }
+  ]
+}

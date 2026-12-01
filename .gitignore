@@ -1,0 +1,9 @@
+node_modules/
+dist/
+converted/
+# Your ball models are yours — keep the .glb files out of git (see public/models/README.md)
+public/models/*.glb
+examples/*.with-new-balls.json
+examples/added_slots_manifest.json
+*.unsigned.apk
+__pycache__/

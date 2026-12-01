@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini Soccer Star — 3D Ball Editor &amp; Shop Slot Adder</title>
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<header>
+  <div>
+    <h1>⚽ Mini Soccer Star <span>3D Ball Editor &amp; Shop Slot Adder</span></h1>
+    <p>Convert normal 3D balls (.glb) into game-ready ball packs and add them as <b>new</b> shop slots — never overwriting the balls already in the shop.</p>
+  </div>
+  <div id="apkStatus" class="pill warn">No base APK loaded — use “Inspect base APK” to find its ball/shop files</div>
+</header>
+
+<main>
+  <!-- LEFT: library + shop -->
+  <section class="panel" id="libraryPanel">
+    <h2>1 · Ball library</h2>
+    <div id="ballList"></div>
+    <label class="drop" id="dropZone">
+      <input type="file" id="fileInput" accept=".glb,.gltf" hidden />
+      <b>Drop your .glb ball here</b><span>or click to pick a file — e.g. from your Drive library</span>
+    </label>
+
+    <h2>2 · Shop slots</h2>
+    <p class="hint">New balls are <b>appended</b> with the next free ID. Existing slots are never changed.</p>
+    <div class="row">
+      <label class="btn small">Import shop JSON<input type="file" id="shopInput" accept=".json" hidden /></label>
+      <button class="btn small" id="resetShopBtn">Reset sample shop</button>
+    </div>
+    <div id="shopGrid"></div>
+  </section>
+
+  <!-- CENTRE: 3D -->
+  <section class="panel" id="stagePanel">
+    <div id="viewport"><div id="emptyStage">Pick a ball from the library →</div></div>
+    <div id="ballStats" class="stats">—</div>
+    <div class="controls">
+      <label>Spin <input type="range" id="spin" min="0" max="3" step="0.1" value="1"></label>
+      <label>Shine (roughness) <input type="range" id="rough" min="0" max="1" step="0.05" value="0.45"></label>
+      <label>Tint <input type="color" id="tint" value="#ffffff"></label>
+      <label><input type="checkbox" id="wire"> Wireframe</label>
+      <label><input type="checkbox" id="autorotate" checked> Turntable</label>
+    </div>
+    <div id="apkReport"></div>
+  </section>
+
+  <!-- RIGHT: slot editor + export -->
+  <section class="panel" id="editPanel">
+    <h2>3 · New shop slot</h2>
+    <label>Ball name <input id="f_name" placeholder="e.g. Trionda Mexico"></label>
+    <div class="row">
+      <label>Price <input id="f_price" type="number" value="500" min="0"></label>
+      <label>Currency
+        <select id="f_currency"><option>coins</option><option>gems</option></select></label>
+    </div>
+    <div class="row">
+      <label>Rarity
+        <select id="f_rarity"><option>common</option><option>rare</option><option selected>epic</option><option>legendary</option></select></label>
+      <label>Unlock level <input id="f_unlock" type="number" value="1" min="1"></label>
+    </div>
+    <div class="row">
+      <label>Export diameter
+        <select id="f_diameter"><option value="1">1.0 (unit ball)</option><option value="0.2236">0.2236 m (real ball)</option></select></label>
+      <label>Texture size
+        <select id="f_texsize"><option>1024</option><option selected>2048</option><option>512</option></select></label>
+    </div>
+    <button class="btn primary" id="addSlotBtn">➕ Add as NEW shop slot</button>
+    <p class="hint" id="nextIdHint"></p>
+
+    <h2>4 · Export for the game</h2>
+    <button class="btn" id="exportPackBtn">⬇ This ball pack (.zip)</button>
+    <button class="btn" id="exportShopBtn">⬇ shop_slots.json (with new slots appended)</button>
+    <button class="btn" id="exportAllBtn">⬇ Everything: all new packs + slots (.zip)</button>
+    <label class="btn">🔍 Inspect base APK (.apk/.xapk)<input type="file" id="apkInput" accept=".apk,.xapk,.apks,.zip" hidden /></label>
+    <p class="hint">A pack = <code>ball.obj</code> + <code>textures/*.png</code> + <code>ball.json</code> + shop icon, centred and rescaled — the mesh/texture set Unity (and AssetStudio/UABEA) imports for a ball. The last step inside the real game bundle is in the README. Prefer scripts? The same pipeline runs offline in <code>tools/</code>.</p>
+    <div id="log"></div>
+  </section>
+</main>
+
+<footer>Your 3 starter balls are the Trionda Mexico, Fussballliebe Euro 2024 Winter and Fussballliebe UEFA Super Cup 24 from your Drive library. Branded balls are for personal modding of your own game copy.</footer>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
