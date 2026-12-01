@@ -280,14 +280,25 @@ $('#apkInput').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const zip = await JSZip.loadAsync(f);
-    const names = Object.keys(zip.files);
+    // .apkm/.apks/.xapk are bundles: a zip of APKs (base.apk + config splits)
+    const nested = Object.keys(zip.files).filter(n => n.toLowerCase().endsWith('.apk'));
+    let names = Object.keys(zip.files);
+    let bundleNote = '';
+    if (nested.length) {
+      names = [];
+      for (const member of nested) {
+        const inner = await JSZip.loadAsync(await zip.file(member).async('uint8array'));
+        Object.keys(inner.files).forEach(n => names.push(`${member} → ${n}`));
+      }
+      bundleNote = ` Bundle with ${nested.length} APKs: ${nested.join(', ')}.`;
+    }
     const hits = names.filter(n => /ball|shop|store|item|catalog|addressable/i.test(n));
     const bundles = names.filter(n => /\.(bundle|unity3d|assets)$/i.test(n));
-    const unity = names.some(n => n.startsWith('assets/bin/Data')) || names.some(n => /il2cpp/i.test(n));
+    const unity = names.some(n => n.includes('assets/bin/Data')) || names.some(n => /il2cpp/i.test(n));
     $('#apkStatus').textContent = `Base APK loaded: ${f.name} — ${names.length} files, ${unity ? 'Unity detected' : 'Unity markers not found'}`;
     $('#apkStatus').className = 'pill ' + (unity ? 'ok' : 'warn');
     $('#apkReport').innerHTML =
-      `<p><b>${f.name}</b>: ${names.length} files · Engine: ${unity ? 'Unity' : 'unknown'}<br>` +
+      `<p><b>${f.name}</b>: ${names.length} files · Engine: ${unity ? 'Unity' : 'unknown'}${bundleNote}<br>` +
       `Ball/shop/catalog candidates (${hits.length}):<br>${hits.slice(0, 25).map(h => '• ' + h).join('<br>') || 'none found by name — open the bundles below in AssetStudio'}<br>` +
       `Bundles (${bundles.length}):<br>${bundles.slice(0, 15).map(b => '• ' + b).join('<br>') || 'none'}</p>` +
       `<p>Next: import each pack's <code>ball.obj</code> + textures into the ball bundle as a <b>new</b> prefab, then append <code>shop_slots.json</code> — full steps in the README. Same report from the CLI: <code>tools/inspect_apk.py</code>.</p>`;

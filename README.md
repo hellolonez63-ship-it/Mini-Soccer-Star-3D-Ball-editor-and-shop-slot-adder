@@ -47,12 +47,31 @@ python3 tools/convert_ball.py "Adidas Fussballliebe UEFA Super Cup 24.glb" -o co
 python3 tools/add_shop_slots.py your-shop.json converted/trionda-mexico \
     converted/fussballliebe-euro-2024-winter converted/fussballliebe-uefa-super-cup-24
 
-# 3. Find where balls/shop live inside your base APK
-python3 tools/inspect_apk.py MiniSoccerStar.apk
+# 3. Find where balls/shop live inside your base APK — .apk, .apkm, .apks and .xapk all work
+python3 tools/inspect_apk.py com.touch2goal.soccer_1.90_apkmirror.com.apkm
 
-# 4. (Optional) stage the packs inside a copy of the APK, unsigned
-python3 tools/stage_into_apk.py MiniSoccerStar.apk converted/trionda-mexico --shop your-shop.json
+# 4. (Optional) stage the packs inside a copy of the APK/bundle, unsigned
+python3 tools/stage_into_apk.py com.touch2goal.soccer_1.90_apkmirror.com.apkm converted/trionda-mexico --shop your-shop.json
 ```
+
+### About `.apkm` files
+
+An `.apkm` (APKMirror) / `.apks` / `.xapk` is not a different game format —
+it's a **zip containing `base.apk` plus config splits** (`config.arm64_v8a.apk`,
+density/language splits) and an `info.json`. Both APK tools here open the
+bundle and work on the `base.apk` inside it, and `stage_into_apk.py` rebuilds
+a bundle with the packs staged in. Two install rules for bundles:
+
+* **Every** APK inside (base + all splits) must be zipaligned and signed
+  with the **same** keystore, or Android refuses the install.
+* Install the result with SAI or APKMirror Installer, not the stock installer.
+
+**Getting a >100 MB .apkm to this project:** chat/Drive transfers here cap
+at 100 MB per file, and the v1.90 bundle is ~145 MB. Either split it
+(7-Zip → zip with 90 MB volumes, upload all parts), or — much smaller —
+unzip the `.apkm`, unzip `base.apk`, and upload just its `assets/aa/`
+folder first. That catalog names the exact ball bundle, and that single
+bundle file is what is actually needed next.
 
 ## What a converted ball pack contains
 
@@ -71,8 +90,11 @@ working with the game's bundles — imports for a ball mesh and material.
 
 ## Putting balls in the game (read this — it is the honest last step)
 
-There is **no base APK in this repo or in the owner's Drive**, and
-Mini Soccer Star is a closed-source Unity game (`com.touch2goal.soccer`).
+The owner's base game is `com.touch2goal.soccer` **v1.90 as an
+APKMirror `.apkm` bundle (~145 MB)** — it sits in Drive, larger than the
+100 MB per-file transfer limit into this workspace (see "About `.apkm`
+files" above for how to get it across). Mini Soccer Star is a
+closed-source Unity game (`com.touch2goal.soccer`).
 No tool can truthfully promise 1-click playable balls without seeing that
 APK, because only the game knows its own bundle names and shop-data
 location. So this project does everything up to that wall, and makes the

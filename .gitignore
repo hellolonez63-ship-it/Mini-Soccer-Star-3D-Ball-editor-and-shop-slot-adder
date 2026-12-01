@@ -7,3 +7,5 @@ examples/*.with-new-balls.json
 examples/added_slots_manifest.json
 *.unsigned.apk
 __pycache__/
+*.apkm
+*.apk
