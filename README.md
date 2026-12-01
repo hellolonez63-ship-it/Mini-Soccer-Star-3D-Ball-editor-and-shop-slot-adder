@@ -144,3 +144,14 @@ examples/            sample 2-slot shop to try the adder against
 
 Branded replica balls (Adidas/UEFA/FIFA designs) are for personal modding
 of your own game copy — don't redistribute them.
+
+### Making balls free (or repricing them)
+
+Prices are the `<coins>` field in the `balls` XML. As of the current
+patched download (`patched_game_files_v190_ALL_FREE.zip` in Drive) **all
+19 balls cost 0 coins**. To change that later:
+
+```bash
+python3 tools/set_ball_prices.py patched_assets/bin/Data/data.unity3d --coins 0 -o free_assets
+python3 tools/set_ball_prices.py data.unity3d --set 110=0 --set 103=250   # per-ball
+```

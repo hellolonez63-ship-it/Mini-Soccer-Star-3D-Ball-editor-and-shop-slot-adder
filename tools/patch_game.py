@@ -225,6 +225,9 @@ def main():
     ap.add_argument("packs", nargs="+", help="converted pack folder(s) from convert_ball.py")
     ap.add_argument("--out", default="patched_assets", help="output folder (default patched_assets/)")
     ap.add_argument("--donor", default=DONOR_BALL, help=f"donor ball prefab (default {DONOR_BALL})")
+    ap.add_argument("--coins", type=int, default=None,
+                    help="price for the NEW balls (default: each pack's shopSlot price; use 0 for free). "
+                         "Existing balls keep their prices — see tools/set_ball_prices.py")
     a = ap.parse_args()
 
     data_path = os.path.join(a.assets, "bin/Data/data.unity3d")
@@ -384,7 +387,8 @@ def main():
 
         ball_el = ET.SubElement(root, "Ball")
         ET.SubElement(ball_el, "id").text = str(next_id)
-        ET.SubElement(ball_el, "coins").text = str(meta.get("shopSlot", {}).get("price", 600))
+        ET.SubElement(ball_el, "coins").text = str(
+            a.coins if a.coins is not None else meta.get("shopSlot", {}).get("price", 600))
         ET.SubElement(ball_el, "ballName").text = name
         added.append({"id": next_id, "ballName": name, "slug": slug,
                       "coins": int(ball_el.findtext("coins")),
