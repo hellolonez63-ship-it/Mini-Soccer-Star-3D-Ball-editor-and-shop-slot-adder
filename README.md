@@ -88,31 +88,43 @@ trionda-mexico/
 The OBJ + PNG set is exactly what Unity — and AssetStudio / UABEA when
 working with the game's bundles — imports for a ball mesh and material.
 
-## Putting balls in the game (read this — it is the honest last step)
+## What is actually inside Mini Soccer Star v1.90 (found in your assets)
 
-The owner's base game is `com.touch2goal.soccer` **v1.90 as an
-APKMirror `.apkm` bundle (~145 MB)** — it sits in Drive, larger than the
-100 MB per-file transfer limit into this workspace (see "About `.apkm`
-files" above for how to get it across). Mini Soccer Star is a
-closed-source Unity game (`com.touch2goal.soccer`).
-No tool can truthfully promise 1-click playable balls without seeing that
-APK, because only the game knows its own bundle names and shop-data
-location. So this project does everything up to that wall, and makes the
-wall as small as possible:
+Reverse-engineered from the owner's own `assets.zip` — no guessing:
 
-1. Run `tools/inspect_apk.py your.apk` (or 🔍 in the web editor). It tells
-   you the engine, the Addressables catalog, and every ball/shop/bundle
-   filename inside *your* copy.
-2. Open the ball bundle it names in **AssetStudio / UABEA**, import each
-   pack's `ball.obj` + textures as a **new** ball prefab (don't replace an
-   existing one — that's what keeps this a *new slot*, not a reskin).
-3. Append the slots with `tools/add_shop_slots.py` against the shop config
-   the inspector found, register the new balls in the Addressables catalog
-   if one was found, rebuild, then zipalign + sign with your own keystore.
-   Personal use on your own game copy only.
+| Thing | Location | Format |
+|---|---|---|
+| Shop ball list | `bin/Data/data.unity3d` → TextAsset **`balls`** | XML: `<Ball><id>103</id><coins>600</coins><ballName>EuroCupBall</ballName></Ball>` |
+| Ball models | `Android/MyAssetBundles/abresources` (Unity AssetBundle, 111 594 objects) | prefabs at `Assets/ABResources/balls/<ballName>.prefab` |
+| Shop icons | same bundle | `Assets/ABResources/icons/balls/<id>.png` (Texture2D + Sprite, 128×128) |
 
-Drop the real APK into this repo and the inspector output will pin down
-step 2/3 to exact file paths — ask and it can be tightened further.
+Ball ids already used: **0–5 and 100–109** (16 balls). A ball prefab is just
+GameObject + Transform + MeshFilter + MeshRenderer (template:
+`Prefab_Soccer_Ball_A_White_Simple`, mesh radius 0.12534).
+
+## Putting balls in the game — the automated patch
+
+`tools/patch_game.py` clones that donor prefab inside the bundle, swaps in
+your mesh (repacked to the game's vertex layout), your base/normal
+textures, renders a 128×128 shop icon, registers prefab + icon in the
+bundle container, and appends new `<Ball>` ids **110, 111, 112…** to the
+shop XML. It has already been run on the three starter balls — result:
+`patched_game_files_v190.zip` **in the owner's Google Drive**, verified by
+`tools/verify_patch.py` (19 shop balls, all prefabs/meshes/textures/icons
+resolve after reload).
+
+```bash
+pip install --break-system-packages UnityPy Pillow
+python3 tools/patch_game.py --assets <extracted assets/> converted/<pack> [...]
+python3 tools/verify_patch.py patched_assets
+python3 tools/rebuild_apkm.py game.apkm --patched patched_assets -o game_with_new_balls.apkm
+```
+
+**Install:** sign `base.apk` **and every config split** in the rebuilt
+bundle with the *same* keystore (`zipalign` + `apksigner` each), re-zip as
+`.apkm` if needed, install with SAI / APKMirror Installer, uninstalling
+the Play-signed copy first (different signature). Not yet device-tested —
+the first install is the real-world test; keep your original `.apkm`.
 
 ## Layout
 
@@ -122,6 +134,9 @@ public/models/       Your .glb balls (gitignored — see its README)
 tools/
   convert_ball.py    .glb → ball pack (OBJ/MTL/PNG/ball.json)
   add_shop_slots.py  append new slots to a shop JSON, next free IDs
+  patch_game.py      add new balls to the REAL game data (bundle + shop XML)
+  verify_patch.py    reload patched files and prove the new balls resolve
+  rebuild_apkm.py    put patched files back into an .apkm/.apk
   inspect_apk.py     find balls/shop/bundles inside a base APK
   stage_into_apk.py  stage packs into an unsigned APK copy
 examples/            sample 2-slot shop to try the adder against

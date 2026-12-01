@@ -9,3 +9,8 @@ examples/added_slots_manifest.json
 __pycache__/
 *.apkm
 *.apk
+work/
+patched_assets/
+google_drive/
+output/
+*.zip
