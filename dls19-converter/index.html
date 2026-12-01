@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KJSMA — GLB → DLS 19 ball converter</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">⬢</span>
+    <div>
+      <h1>KJSMA</h1>
+      <p>GLB ball model → DLS 19 texture</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="convert" class="tab active">Convert</button>
+    <button role="tab" data-tab="obb" class="tab">OBB tool</button>
+    <button role="tab" data-tab="probe" class="tab">Mesh probe</button>
+    <button role="tab" data-tab="guide" class="tab">Install guide</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ------------------------------------------------------------ convert -->
+  <section id="panel-convert" class="panel active">
+    <div class="layout">
+      <div class="col">
+        <div class="card dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept=".glb,.gltf,model/gltf-binary" hidden />
+          <div class="dz-inner">
+            <span class="dz-icon">📦</span>
+            <strong>Drop a .glb ball model</strong>
+            <span class="muted">or <button class="link" id="browse">browse files</button></span>
+            <span class="muted tiny">Read locally in your browser — nothing is uploaded.</span>
+          </div>
+          <div class="dz-loaded" hidden>
+            <span class="dz-icon">⚽</span>
+            <div>
+              <strong id="fileName">—</strong>
+              <div class="muted tiny" id="fileMeta">—</div>
+            </div>
+            <button class="ghost" id="clearFile">Remove</button>
+          </div>
+        </div>
+
+        <div class="card" id="modelCard" hidden>
+          <h2>Model</h2>
+          <div class="stats" id="modelStats"></div>
+          <div id="warnings" class="warnings"></div>
+        </div>
+
+        <div class="card">
+          <h2>Output</h2>
+          <div class="field">
+            <label for="projection">Unwrap projection</label>
+            <select id="projection"></select>
+            <p class="hint" id="projectionHint"></p>
+          </div>
+
+          <div class="field">
+            <label for="size">Size</label>
+            <div class="chips" id="sizeChips">
+              <button data-size="512" class="chip">512</button>
+              <button data-size="1024" class="chip active">1024</button>
+              <button data-size="2048" class="chip">2048</button>
+            </div>
+            <p class="hint" id="sizeHint">1024 × 512 for equirect · 1024 × 1024 for square</p>
+          </div>
+
+          <div class="field row">
+            <label for="supersample">Anti-aliasing</label>
+            <select id="supersample">
+              <option value="1">Off (fastest)</option>
+              <option value="2" selected>2× (balanced)</option>
+              <option value="3">3× (sharp)</option>
+              <option value="4">4× (slowest)</option>
+            </select>
+          </div>
+
+          <div class="field row">
+            <label for="opaque">Force opaque</label>
+            <input type="checkbox" id="opaque" checked />
+          </div>
+
+          <div class="field row">
+            <label for="fillHoles">Bleed edges <span class="muted">(pixels)</span></label>
+            <input type="number" id="fillHoles" value="12" min="0" max="64" step="2" />
+          </div>
+
+          <button class="primary" id="convert" disabled>Convert to DLS texture</button>
+          <p class="hint" id="convertHint">Load a GLB first.</p>
+        </div>
+      </div>
+
+      <div class="col preview-col">
+        <div class="card viewer-card">
+          <div class="card-head">
+            <h2>Live ball preview</h2>
+            <span class="badge" id="previewBadge">waiting</span>
+          </div>
+          <canvas id="ballCanvas" width="640" height="640"></canvas>
+          <p class="hint">Drag to spin · scroll to zoom</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Baked texture</h2>
+            <span class="badge" id="texBadge">—</span>
+          </div>
+          <div class="tex-wrap"><canvas id="texCanvas" width="1024" height="512"></canvas></div>
+          <div class="actions">
+            <button class="primary" id="downloadPng" disabled>Download PNG</button>
+            <button class="ghost" id="downloadPack" disabled>Ball pack .zip</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------- obb -->
+  <section id="panel-obb" class="panel">
+    <div class="layout">
+      <div class="col">
+        <div class="card">
+          <h2>1 · Load your OBB</h2>
+          <p class="muted">
+            Expecting <code>main.&lt;ver&gt;.com.firsttouchgames.dls3.obb</code>. It is a
+            <code>KPX</code> container, not a zip. It stays in your browser — IndexedDB only.
+          </p>
+          <input type="file" id="obbInput" accept=".obb,application/octet-stream" hidden />
+          <button class="primary" id="obbBrowse">Choose OBB file</button>
+          <div id="obbInfo" class="obb-info" hidden></div>
+        </div>
+
+        <div class="card">
+          <h2>2 · Find the ball texture</h2>
+          <p class="muted">
+            The converter scans for image signatures (PNG / DDS) rather than trusting an
+            undocumented index, so this works across game versions.
+          </p>
+          <button id="scanObb" disabled>Scan for textures</button>
+          <div id="scanSummary" class="hint"></div>
+          <div id="assetList" class="asset-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>3 · Write it back</h2>
+          <p class="muted">
+            Safe mode only: the new texture must be the same byte length as the slot, so no
+            offset in the archive moves. The tool pads your PNG automatically when possible.
+          </p>
+          <button class="primary" id="patchObb" disabled>Save patched OBB</button>
+          <div id="patchLog" class="log"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-head">
+            <h2>Slot texture</h2>
+            <span class="badge" id="slotBadge">none selected</span>
+          </div>
+          <div class="tex-wrap"><canvas id="slotCanvas" width="512" height="512"></canvas></div>
+          <p class="hint" id="slotMeta">Pick a texture from the list to inspect it.</p>
+        </div>
+        <div class="card">
+          <h2>How to add the OBB to GitHub</h2>
+          <p class="muted" id="obbGhNote">
+            Don't commit it — GitHub rejects files over 100&nbsp;MB and repos are capped near
+            1–2&nbsp;GB. Publish it as a <strong>Release asset</strong> instead.
+          </p>
+          <ol class="steps">
+            <li>Create a release (one-time):</li>
+          </ol>
+          <pre class="code" id="releaseCmd">gh release create v1.0 --title "DLS 19 OBB" --notes "Ball pack"</pre>
+          <ol class="steps" start="2">
+            <li>Attach the OBB (or a split part) to it:</li>
+          </ol>
+          <pre class="code" id="uploadCmd">gh release upload v1.0 main.109.com.firsttouchgames.dls3.obb</pre>
+          <p class="hint">Full walkthrough, including splitting a large OBB, is on the Install guide tab.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- probe -->
+  <section id="panel-probe" class="panel">
+    <div class="layout">
+      <div class="col">
+        <div class="card">
+          <h2>Does your OBB contain ball meshes?</h2>
+          <p class="muted">
+            This is the question the whole project depends on. If the OBB holds 3D geometry,
+            a full mesh swap may be possible. If it holds only textures and audio, the game
+            draws balls from code and texture replacement is the ceiling.
+          </p>
+          <p class="muted">
+            Pick <code>main.&lt;ver&gt;.com.firsttouchgames.dls3.obb</code> below. It is analysed
+            locally and never uploaded. A 300&nbsp;MB file takes a couple of seconds.
+          </p>
+
+          <input type="file" id="probeInput" accept=".obb,application/octet-stream" hidden />
+          <button class="primary" id="probeBrowse">Choose OBB and probe it</button>
+
+          <div id="probeUsing" class="hint"></div>
+        </div>
+
+        <div class="card">
+          <h2>Result</h2>
+          <div id="probeOut" class="probe-result">
+            <p class="hint">No scan run yet.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <h2>How to read the verdict</h2>
+          <div class="legend">
+            <div class="legend-row">
+              <span class="pill ok">geometry found</span>
+              <p>Model magics or a validated closed surface with matching vertex data.
+                 A mesh-replacement route is plausible.</p>
+            </div>
+            <div class="legend-row">
+              <span class="pill bad">no geometry</span>
+              <p>Only textures and audio. The game builds balls procedurally, so the
+                 <em>texture</em> converter is the real answer for this game.</p>
+            </div>
+            <div class="legend-row">
+              <span class="pill warn">inconclusive</span>
+              <p>Index-like runs without nearby vertex arrays. Usually compression or a
+                 layout this probe cannot read.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>What it looks for</h2>
+          <ul class="probe-list">
+            <li>Known model magics: <code>FMDL</code>, <code>foxfpk</code>, <code>glTF</code>,
+                <code>MDL5</code>, <code>BMD0</code></li>
+            <li>Runs of 16-bit values small enough to be triangle indices. For random bytes
+                the odds of 384 consecutive values landing under 4096 are about
+                0.0625<sup>384</sup></li>
+            <li>Whether those indices form a <strong>closed surface</strong> — every edge shared
+                by exactly two triangles. This is what rejects coincidental noise</li>
+            <li>A matching <code>float32</code> vertex array before the indices, and its stride</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- guide -->
+  <section id="panel-guide" class="panel">
+    <article class="card prose">
+      <h2>Putting a big OBB on GitHub</h2>
+      <p>
+        GitHub is a <em>source</em> host, not a file host. Hard limits you need to know:
+      </p>
+      <ul>
+        <li><strong>100 MB</strong> — maximum for any single file committed to a repository.</li>
+        <li><strong>2 GB</strong> — size at which a push is refused outright.</li>
+        <li><strong>~1 GB</strong> — the size GitHub <em>recommends</em> you keep a repository under.</li>
+        <li><strong>2 GB per release asset</strong>, up to 10 assets per release.</li>
+      </ul>
+      <p>
+        The DLS 19 OBB is roughly 250–300 MB, so it fails the first rule immediately.
+        Three options, best first:
+      </p>
+
+      <h3>Option A — Release asset (recommended)</h3>
+      <p>Release assets are downloaded by URL, are not cloned, and never bloat git history.</p>
+      <pre class="code"># once, in the repo
+gh release create dls19-obb --title "DLS 19 OBB" --notes "Custom ball pack"
+
+# upload the file (can be ~2 GB)
+gh release upload dls19-obb main.109.com.firsttouchgames.dls3.obb</pre>
+      <p>
+        Anyone can then fetch it directly:
+        <code>https://github.com/&lt;you&gt;/&lt;repo&gt;/releases/download/dls19-obb/main.109.com.firsttouchgames.dls3.obb</code>
+      </p>
+
+      <h3>Option B — split it into parts</h3>
+      <p>Useful when you want the file inside the repo tree, or for hosts with tighter caps.</p>
+      <pre class="code">split -b 90M main.109.com.firsttouchgames.dls3.obb obb.part.
+# produces obb.part.aa, obb.part.ab, ...
+
+# restore later (exact order matters)
+cat obb.part.* &gt; main.109.com.firsttouchgames.dls3.obb</pre>
+      <p class="warn">
+        Splitting only helps the per-file limit. If the total exceeds ~1 GB, prefer Option A.
+      </p>
+
+      <h3>Option C — Git LFS</h3>
+      <p>
+        LFS stores large files out of band, but GitHub's free LFS quota is 1 GB storage and
+        1 GB/month bandwidth, so a single OBB nearly exhausts it. Fine for private use,
+        poor for a public download link.
+      </p>
+
+      <h2>Installing the patched OBB on the phone</h2>
+      <ol class="steps">
+        <li>Back up the original OBB first (copy it somewhere safe).</li>
+        <li>
+          Put the patched file at
+          <code>/sdcard/Android/obb/com.firsttouchgames.dls3/</code> — the file must sit
+          <em>directly</em> in that folder, with the same filename as before.
+        </li>
+        <li>Force-stop DLS 19 (don't just background it) and relaunch.</li>
+        <li>Android 11+ blocks <code>Android/obb</code> in most file managers — use a PC, or a manager with SAF access.</li>
+      </ol>
+
+      <h2>Honest scope</h2>
+      <p>
+        This tool converts the <em>texture</em>. DLS 19 renders its own ball mesh, so a custom
+        GLB's silhouette, seams and panel shape are not carried over — only what is painted on
+        the surface. Very complex UV layouts will not survive the unwrap perfectly; check the
+        live preview before exporting.
+      </p>
+    </article>
+  </section>
+</main>
+
+<footer>
+  <span>Runs entirely offline · no uploads · <span id="engineInfo">—</span></span>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+<!-- Boot watchdog: plain script (no modules) so it runs even when app.js
+     cannot. If the app never signals a completed boot, show *why* instead of
+     leaving dead buttons. Tabs are wired here too, as a fallback. -->
+<div id="bootError" hidden style="margin:1rem auto;max-width:720px;padding:1rem;border:1px solid #5c1f27;border-radius:10px;background:#1d0d10;color:#ffb3ba;font:14px/1.5 system-ui,sans-serif;"></div>
+<script>
+(function () {
+  var errors = [];
+  function describe(e) {
+    if (e && e.message) return e.message;
+    var t = e && e.target;
+    if (t && t.src) return 'Failed to load script: ' + t.src;
+    return 'Unknown startup error';
+  }
+  function show() {
+    if (window.__KJSMA_BOOTED) return;
+    var box = document.getElementById('bootError');
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = '<b>⚠ The app did not start, so the buttons can\'t work yet.</b><br>'
+      + (errors.length ? 'Error: ' + errors.join(' | ') : 'The main script did not finish loading.')
+      + '<br>Browser: ' + navigator.userAgent
+      + '<br>Please screenshot this box and send it in.';
+  }
+  window.addEventListener('error', function (e) { errors.push(describe(e)); }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    errors.push(String((e.reason && e.reason.message) || e.reason));
+  });
+  setTimeout(show, 5000);
+
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.toggle('active', t === tab);
+      });
+      document.querySelectorAll('.panel').forEach(function (p) {
+        p.classList.toggle('active', p.id === 'panel-' + tab.getAttribute('data-tab'));
+      });
+    });
+  });
+})();
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
